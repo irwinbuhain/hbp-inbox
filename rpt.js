@@ -35,7 +35,7 @@ const view=E("section",{id:"rpView","aria-label":"Report"});document.body.append
 let R=null;const api=()=>window.__uwApi;
 function fmtNum(v,u){if(v===""||v==null)return"–";const n=Number(v);if(!isFinite(n))return String(v)+(u||"");const s=Math.abs(n)>=1000?n.toLocaleString("en-US",{maximumFractionDigits:0}):String(Math.round(n*10)/10);return(u==="$"?"$"+s:s+(u&&u!=="$"?u:""));}
 function kpiTile(k){const n=Number(k.value),a=Number(k.avg7);let cmp=null;
-  if(isFinite(n)&&isFinite(a)&&k.avg7!==""&&k.avg7!=null){const up=n>a,eq=n===a;const good=eq?null:(k.better==="down"?!up:up);cmp=E("span",{class:good==null?"":good?"up":"dn",text:eq?"= 7-day avg":(up?"▲ ":"▼ ")+"vs 7-day avg "+fmtNum(a,k.unit)});}
+  if(isFinite(n)&&isFinite(a)&&k.avg7!==""&&k.avg7!=null){const up=n>a,eq=n===a;const good=eq?null:(k.better==="down"?!up:up);cmp=E("span",{class:good==null?"":good?"up":"dn",text:eq?"= "+(k.cmpLabel||"7-day avg"):(up?"▲ ":"▼ ")+"vs "+(k.cmpLabel||"7-day avg")+" "+fmtNum(a,k.unit)});}
   return E("div",{class:"kt"},E("div",{class:"l",text:k.label}),E("div",{class:"v",text:fmtNum(k.value,k.unit)}),E("div",{class:"a"},cmp));}
 function stClass(s){return/done/i.test(s)?"done":/need/i.test(s)?"need":/declin/i.test(s)?"dec":"new";}
 let _rpLast=null;
