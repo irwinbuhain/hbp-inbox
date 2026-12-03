@@ -626,11 +626,13 @@ function renderDock(r){
 async function decide(r,decision,note){
   if(isOffer(r)&&decision==="Approve"&&!S.isOwner){haptic("err");toast("Only Irwin can approve offers");return;}
   const before={...r},expect={status:r.status,draft:r.draft,amount:r.amount};S.lastAct=Date.now();
+  /* Irwin, Dec 3 2026: "After I complete a notification it should take me to the next notification not the first one" – remember where this task sits in the list before it changes */
+  const navQ=navQueue().filter(x=>x.status==="Open"||x.status==="FYI"),navI=navQ.findIndex(x=>x.id===r.id);
   Object.assign(r,{status:(r.status==="FYI"&&decision==="Done")?"Resolved":"Decided",decision,note:note||"",decidedBy:S.me,decidedAt:nowT()});
   OV.set("t:"+r.id,{status:r.status,decision,note:note||"",decidedBy:S.me,decidedAt:r.decidedAt},{status:before.status,draft:before.draft||"",amount:before.amount||"",created:before.created||""});
   try{sessionStorage.removeItem("c-"+r.id);}catch(e){}
   haptic("ok");toast(decision==="Approve"?"Approved":decision==="Skip"?"Skipped":decision==="Done"?"Done":"Sent to the bot");
-  const next=openQueue().find(x=>x.id!==r.id);
+  const next=(navI>=0?(navQ.slice(navI+1).find(x=>x.id!==r.id&&(x.status==="Open"||x.status==="FYI"))||navQ.slice(0,navI).reverse().find(x=>x.id!==r.id&&(x.status==="Open"||x.status==="FYI"))):null)||openQueue().find(x=>x.id!==r.id);
   if(S.view==="thread"&&S.cur===r.id){if(next)openThread(next.id,1);else{renderThread();setTimeout(closeThread,350);}}else render();
   S.pending=(S.pending||0)+1;
   DQ.add(r.id,{decision,note:note||"",expect,t:Date.now()});
