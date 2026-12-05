@@ -164,11 +164,11 @@ let bBusy=false;async function bundle(uwIds,rpIds){if(bBusy)return;bBusy=true;
   finally{bBusy=false;}}
 /* texts cache kept on the phone: task id -> {msgs, at}; "fresh" = fetched in the last 2 minutes */
 function ttWhen(t){const d=new Date(t),f=o=>d.toLocaleString("en-US",Object.assign({timeZone:"America/Toronto"},o));return (Date.now()-t<6*864e5?f({weekday:"short"}):f({month:"short",day:"numeric"}))+" "+f({hour:"numeric",minute:"2-digit"});}
-function ttLoad(){try{const c=JSON.parse(localStorage.getItem("hbp-tt")||"{}");S.tt=S.tt||{};Object.keys(c).forEach(k=>{if(!S.tt[k])S.tt[k]={msgs:c[k].msgs||[],at:c[k].at||0};});}catch(e){}}
-function ttSave(){try{const o={};Object.keys(S.tt||{}).sort((a,b)=>(S.tt[b].at||0)-(S.tt[a].at||0)).slice(0,120).forEach(k=>o[k]={msgs:S.tt[k].msgs,at:S.tt[k].at});localStorage.setItem("hbp-tt",JSON.stringify(o));}catch(e){}}
+function ttLoad(){try{const c=JSON.parse(localStorage.getItem("hbp-tt2")||"{}");S.tt=S.tt||{};Object.keys(c).forEach(k=>{if(!S.tt[k])S.tt[k]={msgs:c[k].msgs||[],at:c[k].at||0};});}catch(e){}}
+function ttSave(){try{const o={};Object.keys(S.tt||{}).sort((a,b)=>(S.tt[b].at||0)-(S.tt[a].at||0)).slice(0,120).forEach(k=>o[k]={msgs:S.tt[k].msgs,at:S.tt[k].at});localStorage.removeItem("hbp-tt");localStorage.setItem("hbp-tt2",JSON.stringify(o));}catch(e){}}
 function ttPut(id,msgs){S.tt=S.tt||{};S.tt[id]={msgs:msgs,at:Date.now(),fresh:1};setTimeout(()=>{if(S.tt[id]&&Date.now()-S.tt[id].at>=110000)delete S.tt[id].fresh;},120000);ttSave();}
 let twBusy=false,twLast=0;async function textsWarm(){if(twBusy||!INIT||Date.now()-twLast<60000)return;twBusy=true;
-  try{const tids=navQueue().filter(r=>r.status!=="Resolved"&&(r.phone||/conversations\/conversations\//.test(r.link||""))).slice(0,40).map(r=>r.id);
+  try{const tids=navQueue().filter(r=>r.status!=="Resolved"&&!/^EM-/.test(r.id)&&(r.phone||/conversations\/conversations\//.test(r.link||""))).slice(0,40).map(r=>r.id);
     const dids=((S.watch||{}).deals||[]).slice(0,40).map(d=>d.id);if(!tids.length&&!dids.length)return;twLast=Date.now();
     const b=await run("getTextsBatch",INIT,tids,dids);let redraw=false;
     Object.keys((b&&b.t)||{}).forEach(id=>{const before=JSON.stringify(((S.tt||{})[id]||{}).msgs||[]);ttPut(id,b.t[id]);if(S.view==="thread"&&S.cur===id&&JSON.stringify(b.t[id])!==before)redraw=true;});
@@ -584,14 +584,16 @@ function renderThread(){
   /* Irwin, Dec 5 2026 11:56 AM: texts must show instantly – they're warmed in the background (textsWarm) and kept on the phone; while a fresh copy loads, the
      last saved texts (or the lead's message) already show in the same chat bubbles, so nothing jumps from an old layout to a new one. */
   /* not loaded yet: build the same bubbles from the task itself (the text of ours they answered + their message), so nothing changes when the real texts arrive */
-  const fb=()=>{const out=[];const msg=String(r.message||"").replace(/^"|"$/g,"");if(msg)out.push({t:0,dir:"inbound",body:msg});
+  const fb=()=>{const out=[];const msg=String(r.message||"").replace(/^"|"$/g,"");const ct=Date.parse(String(r.created||"").replace(" ","T"));if(msg)out.push({t:isNaN(ct)?0:ct,dir:"inbound",body:msg});
     const mm=String(r.details||"").match(/Replying to our text \(([^)]*)\): "([^"]+)"/);if(mm)out.push({t:0,dir:"outbound",body:mm[2],when:mm[1]});return out;};
-  const shown=(tt&&tt.msgs&&tt.msgs.length)?tt.msgs:fb();
+  /* Irwin, Dec 5 1:50 PM: email tasks (EM-) are not text threads – no "Texts with" section for them, so nothing appears and then changes */
+  const isMail=/^EM-/.test(r.id)||/^📧/.test(r.headline||"");
+  const shown=isMail?[]:(tt&&tt.msgs&&tt.msgs.length)?tt.msgs:fb();
   if(shown.length){const all=shown.slice(0,S.ttMore===r.id?15:6).reverse();
     m.append(el("div",{class:"sec"},"Texts with ",leadNames(r.lead)||r.lead||"them"));
     m.append(el("div",{class:"ttx"},...all.map(x=>el("div",{class:"tb "+(x.dir==="inbound"?"in":"out")},x.call?"📞 "+x.body:x.body,el("small",{text:x.t?ttWhen(x.t):(x.when||"")})))));
     if(S.ttMore!==r.id&&shown.length>6)m.append(el("button",{class:"ttmore",type:"button",onclick:()=>{S.ttMore=r.id;renderThread();}},"Show more texts"));}
-  if(!(tt&&tt.fresh)&&(r.phone||/conversations\/conversations\//.test(r.link||""))&&INIT&&!(tt&&tt.loading)){S.tt[r.id]=Object.assign({},tt||{msgs:[]},{loading:1});
+  if(!isMail&&!(tt&&tt.fresh)&&(r.phone||/conversations\/conversations\//.test(r.link||""))&&INIT&&!(tt&&tt.loading)){S.tt[r.id]=Object.assign({},tt||{msgs:[]},{loading:1});
     run("getTaskTexts",INIT,r.id).then(x=>{const before=JSON.stringify((S.tt[r.id]||{}).msgs||[]);ttPut(r.id,(x&&x.msgs)||[]);if(S.cur===r.id&&JSON.stringify(S.tt[r.id].msgs)!==before)renderThread();}).catch(()=>{if(S.tt[r.id])delete S.tt[r.id].loading;});}
   if(r.details){const dt=String(r.details).replace(/^(TIMES|CARD):.*$/gm,"").split(/\n/).filter(x=>!/^\s*[•▪◦]\s+/.test(x)&&!/^\s*KEY(?: POINTS)?:/i.test(x)).join("\n").trim();if(dt){const lbl=isOffer(r)?"Underwriting & history":"All notes";if(kp.pts.length){const dd=el("details",{class:"alln"},el("summary",{text:lbl+" ›"}),notesCard(dt,r));m.append(dd);}else{m.append(el("div",{class:"sec",text:lbl}));m.append(notesCard(dt,r));}}}
   const uwr=uwFor(r);if(uwr)m.append(el("button",{class:"uwopen",type:"button",onclick:()=>window.__uw&&window.__uw.open(uwr.id)},el("span",{},el("b",{text:"Review underwriting"}),el("small",{},`Map · ${uwr.comps||""} comps · repair list`,uwr.status?el("span",{style:`color:${uwColor(uwr.status)};font-weight:600`,text:" · "+uwr.status}):null)),el("span",{class:"chev",text:"›"})));
