@@ -818,7 +818,7 @@ backOn:()=>{try{TG.BackButton.show();}catch(e){}},backOff:()=>syncBack()};
   flushDQ();
   await load(false);
   if(START&&S.view!=="thread"&&S.rows.find(r=>r.id===START))openThread(START);
-  setInterval(()=>{if(document.visibilityState==="visible"&&!S.busy&&!(document.activeElement&&document.activeElement.tagName==="TEXTAREA"))load(false);},60000);
+  setInterval(()=>{if(document.visibilityState==="visible"&&!S.busy&&!(document.activeElement&&document.activeElement.tagName==="TEXTAREA"))load(false);},20000); /* Irwin, Dec 5 3:46 PM: new tasks show without a refresh */
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){flushDQ();load(false);}});
 })();
 
