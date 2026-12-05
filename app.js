@@ -163,6 +163,7 @@ let bBusy=false;async function bundle(uwIds,rpIds){if(bBusy)return;bBusy=true;
   catch(e){try{window.__rp.prefetch(rpIds);window.__uw.prefetch(uwIds);}catch(_){}}
   finally{bBusy=false;}}
 /* texts cache kept on the phone: task id -> {msgs, at}; "fresh" = fetched in the last 2 minutes */
+function ttWhen(t){const d=new Date(t),f=o=>d.toLocaleString("en-US",Object.assign({timeZone:"America/Toronto"},o));return (Date.now()-t<6*864e5?f({weekday:"short"}):f({month:"short",day:"numeric"}))+" "+f({hour:"numeric",minute:"2-digit"});}
 function ttLoad(){try{const c=JSON.parse(localStorage.getItem("hbp-tt")||"{}");S.tt=S.tt||{};Object.keys(c).forEach(k=>{if(!S.tt[k])S.tt[k]={msgs:c[k].msgs||[],at:c[k].at||0};});}catch(e){}}
 function ttSave(){try{const o={};Object.keys(S.tt||{}).sort((a,b)=>(S.tt[b].at||0)-(S.tt[a].at||0)).slice(0,120).forEach(k=>o[k]={msgs:S.tt[k].msgs,at:S.tt[k].at});localStorage.setItem("hbp-tt",JSON.stringify(o));}catch(e){}}
 function ttPut(id,msgs){S.tt=S.tt||{};S.tt[id]={msgs:msgs,at:Date.now(),fresh:1};setTimeout(()=>{if(S.tt[id]&&Date.now()-S.tt[id].at>=110000)delete S.tt[id].fresh;},120000);ttSave();}
@@ -582,10 +583,13 @@ function renderThread(){
   const tt=(S.tt=S.tt||{})[r.id];
   /* Irwin, Dec 5 2026 11:56 AM: texts must show instantly – they're warmed in the background (textsWarm) and kept on the phone; while a fresh copy loads, the
      last saved texts (or the lead's message) already show in the same chat bubbles, so nothing jumps from an old layout to a new one. */
-  const shown=(tt&&tt.msgs&&tt.msgs.length)?tt.msgs:(r.message?[{t:parseT(r.created)?Date.parse(String(r.created).replace(" ","T")):0,dir:"inbound",body:r.message}]:[]);
+  /* not loaded yet: build the same bubbles from the task itself (the text of ours they answered + their message), so nothing changes when the real texts arrive */
+  const fb=()=>{const out=[];const msg=String(r.message||"").replace(/^"|"$/g,"");if(msg)out.push({t:0,dir:"inbound",body:msg});
+    const mm=String(r.details||"").match(/Replying to our text \(([^)]*)\): "([^"]+)"/);if(mm)out.push({t:0,dir:"outbound",body:mm[2],when:mm[1]});return out;};
+  const shown=(tt&&tt.msgs&&tt.msgs.length)?tt.msgs:fb();
   if(shown.length){const all=shown.slice(0,S.ttMore===r.id?15:6).reverse();
     m.append(el("div",{class:"sec"},"Texts with ",leadNames(r.lead)||r.lead||"them"));
-    m.append(el("div",{class:"ttx"},...all.map(x=>el("div",{class:"tb "+(x.dir==="inbound"?"in":"out")},x.call?"📞 "+x.body:x.body,el("small",{text:x.t?new Date(x.t).toLocaleString("en-US",{timeZone:"America/Toronto",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):""})))));
+    m.append(el("div",{class:"ttx"},...all.map(x=>el("div",{class:"tb "+(x.dir==="inbound"?"in":"out")},x.call?"📞 "+x.body:x.body,el("small",{text:x.t?ttWhen(x.t):(x.when||"")})))));
     if(S.ttMore!==r.id&&shown.length>6)m.append(el("button",{class:"ttmore",type:"button",onclick:()=>{S.ttMore=r.id;renderThread();}},"Show more texts"));}
   if(!(tt&&tt.fresh)&&(r.phone||/conversations\/conversations\//.test(r.link||""))&&INIT&&!(tt&&tt.loading)){S.tt[r.id]=Object.assign({},tt||{msgs:[]},{loading:1});
     run("getTaskTexts",INIT,r.id).then(x=>{const before=JSON.stringify((S.tt[r.id]||{}).msgs||[]);ttPut(r.id,(x&&x.msgs)||[]);if(S.cur===r.id&&JSON.stringify(S.tt[r.id].msgs)!==before)renderThread();}).catch(()=>{if(S.tt[r.id])delete S.tt[r.id].loading;});}
