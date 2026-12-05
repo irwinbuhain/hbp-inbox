@@ -133,5 +133,7 @@ function close(){openId=null;view.classList.remove("on");view.style.transform=""
   view.addEventListener("touchend",()=>{if(x0===null)return;x0=null;const m=mode;mode=null;if(m!=="exit")return;view.style.transition="";
     const far=dx>view.clientWidth*0.22||(Date.now()-t0<300&&dx>50);if(far){api().haptic&&api().haptic();close();}else view.style.transform="";},{passive:true});
 })();
-window.__dl={open,close,isOpen:()=>view.classList.contains("on")};
+/* Irwin, Dec 5 2026: the app warms every Watch deal's texts in the background so the deal page opens with the current texts (no old version first) */
+function putMsgs(id,msgs){if(!Array.isArray(msgs))return;const f=cget(id)||{cards:[],notes:[],msgs:[],tasks:[],uw:[]};if(JSON.stringify(f.msgs||[])===JSON.stringify(msgs))return;f.msgs=msgs;cput(id,f);if(openId===id){full=f;render();}}
+window.__dl={open,close,putMsgs,isOpen:()=>view.classList.contains("on")};
 })();

@@ -162,6 +162,17 @@ let bBusy=false;async function bundle(uwIds,rpIds){if(bBusy)return;bBusy=true;
     Object.keys((b&&b.rp)||{}).forEach(k=>{const f=b.rp[k];try{window.__ov&&window.__ov.mergeActs(f);}catch(_){}window.__rp.put(f);});}
   catch(e){try{window.__rp.prefetch(rpIds);window.__uw.prefetch(uwIds);}catch(_){}}
   finally{bBusy=false;}}
+/* texts cache kept on the phone: task id -> {msgs, at}; "fresh" = fetched in the last 2 minutes */
+function ttLoad(){try{const c=JSON.parse(localStorage.getItem("hbp-tt")||"{}");S.tt=S.tt||{};Object.keys(c).forEach(k=>{if(!S.tt[k])S.tt[k]={msgs:c[k].msgs||[],at:c[k].at||0};});}catch(e){}}
+function ttSave(){try{const o={};Object.keys(S.tt||{}).sort((a,b)=>(S.tt[b].at||0)-(S.tt[a].at||0)).slice(0,120).forEach(k=>o[k]={msgs:S.tt[k].msgs,at:S.tt[k].at});localStorage.setItem("hbp-tt",JSON.stringify(o));}catch(e){}}
+function ttPut(id,msgs){S.tt=S.tt||{};S.tt[id]={msgs:msgs,at:Date.now(),fresh:1};setTimeout(()=>{if(S.tt[id]&&Date.now()-S.tt[id].at>=110000)delete S.tt[id].fresh;},120000);ttSave();}
+let twBusy=false,twLast=0;async function textsWarm(){if(twBusy||!INIT||Date.now()-twLast<60000)return;twBusy=true;twLast=Date.now();
+  try{const tids=navQueue().filter(r=>r.status!=="Resolved"&&(r.phone||/conversations\/conversations\//.test(r.link||""))).slice(0,40).map(r=>r.id);
+    const dids=((S.watch||{}).deals||[]).slice(0,40).map(d=>d.id);if(!tids.length&&!dids.length)return;
+    const b=await run("getTextsBatch",INIT,tids,dids);let redraw=false;
+    Object.keys((b&&b.t)||{}).forEach(id=>{const before=JSON.stringify(((S.tt||{})[id]||{}).msgs||[]);ttPut(id,b.t[id]);if(S.view==="thread"&&S.cur===id&&JSON.stringify(b.t[id])!==before)redraw=true;});
+    Object.keys((b&&b.w)||{}).forEach(id=>{try{window.__dl&&window.__dl.putMsgs&&window.__dl.putMsgs(id,b.w[id]);}catch(e){}});
+    if(redraw)renderThread();}catch(e){}finally{twBusy=false;}}
 let pfT=0;function prefetchDetails(){clearTimeout(pfT);pfT=setTimeout(()=>{
   const uw=(S.uw||[]).slice().sort((a,b)=>(uwPost(a.status)-uwPost(b.status))||String(b.created||"").localeCompare(String(a.created||""))).map(u=>u.id);
   const rp=(S.reports||[]).map(r=>r.id);
@@ -169,6 +180,7 @@ let pfT=0;function prefetchDetails(){clearTimeout(pfT);pfT=setTimeout(()=>{
      One server call brings every underwriting and report that is new or changed, so they're on the phone before they're tapped and open instantly. */
   if(window.__uw&&window.__rp&&window.__uw.peek&&window.__rp.peek){bundle(uw,rp);}
   else{if(window.__rp&&window.__rp.prefetch)window.__rp.prefetch(rp);if(window.__uw&&window.__uw.prefetch)window.__uw.prefetch(uw);}
+  textsWarm();
   if(!window.__uw||!window.__rp)prefetchDetails();},window.__uw&&window.__rp?400:800);}
 function scope(){const w=S.isOwner?"all":(S.who||"dandy");return S.rows.filter(r=>forMatch(r,w));}
 function openQueue(){return scope().filter(r=>r.status==="Open").sort((a,b)=>(isOffer(b)-isOffer(a))||sortKey(a.created).localeCompare(sortKey(b.created)));}
@@ -564,12 +576,15 @@ function renderThread(){
   const kp=keyPoints(r);if(kp.pts.length){m.append(el("div",{class:"sec",text:"Key points"}));const ul=el("ul",{class:"keyp"});kp.pts.forEach(p=>ul.append(el("li",{},...withNames(p,r))));m.append(ul);}
   /* Irwin, Dec 5 2026 10:49 AM: "Can you make the messages sent in the task view like how it is in the watch view?" – the lead's recent texts as chat bubbles (theirs left, ours right), oldest at the top, like the Watch deal page */
   const tt=(S.tt=S.tt||{})[r.id];
-  if(tt&&tt.msgs&&tt.msgs.length){const all=tt.msgs.slice(0,S.ttMore===r.id?15:6).reverse();
+  /* Irwin, Dec 5 2026 11:56 AM: texts must show instantly – they're warmed in the background (textsWarm) and kept on the phone; while a fresh copy loads, the
+     last saved texts (or the lead's message) already show in the same chat bubbles, so nothing jumps from an old layout to a new one. */
+  const shown=(tt&&tt.msgs&&tt.msgs.length)?tt.msgs:(r.message?[{t:parseT(r.created)?Date.parse(String(r.created).replace(" ","T")):0,dir:"inbound",body:r.message}]:[]);
+  if(shown.length){const all=shown.slice(0,S.ttMore===r.id?15:6).reverse();
     m.append(el("div",{class:"sec"},"Texts with ",leadNames(r.lead)||r.lead||"them"));
     m.append(el("div",{class:"ttx"},...all.map(x=>el("div",{class:"tb "+(x.dir==="inbound"?"in":"out")},x.call?"📞 "+x.body:x.body,el("small",{text:x.t?new Date(x.t).toLocaleString("en-US",{timeZone:"America/Toronto",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):""})))));
-    if(S.ttMore!==r.id&&tt.msgs.length>6)m.append(el("button",{class:"ttmore",type:"button",onclick:()=>{S.ttMore=r.id;renderThread();}},"Show more texts"));}
-  else if(r.message){m.append(el("div",{class:"sec"},"Message from ",leadNames(r.lead)||r.lead||"them"));m.append(el("div",{class:"b in"},...withNames(r.message,r)));}
-  if(!tt&&(r.phone||/conversations\/conversations\//.test(r.link||""))&&INIT){S.tt[r.id]={msgs:[],loading:1};run("getTaskTexts",INIT,r.id).then(x=>{S.tt[r.id]=x||{msgs:[]};if(S.cur===r.id&&(x&&x.msgs&&x.msgs.length))renderThread();}).catch(()=>{delete S.tt[r.id];});}
+    if(S.ttMore!==r.id&&shown.length>6)m.append(el("button",{class:"ttmore",type:"button",onclick:()=>{S.ttMore=r.id;renderThread();}},"Show more texts"));}
+  if(!(tt&&tt.fresh)&&(r.phone||/conversations\/conversations\//.test(r.link||""))&&INIT&&!(tt&&tt.loading)){S.tt[r.id]=Object.assign({},tt||{msgs:[]},{loading:1});
+    run("getTaskTexts",INIT,r.id).then(x=>{const before=JSON.stringify((S.tt[r.id]||{}).msgs||[]);ttPut(r.id,(x&&x.msgs)||[]);if(S.cur===r.id&&JSON.stringify(S.tt[r.id].msgs)!==before)renderThread();}).catch(()=>{if(S.tt[r.id])delete S.tt[r.id].loading;});}
   if(r.details){const dt=String(r.details).replace(/^(TIMES|CARD):.*$/gm,"").split(/\n/).filter(x=>!/^\s*[•▪◦]\s+/.test(x)&&!/^\s*KEY(?: POINTS)?:/i.test(x)).join("\n").trim();if(dt){const lbl=isOffer(r)?"Underwriting & history":"All notes";if(kp.pts.length){const dd=el("details",{class:"alln"},el("summary",{text:lbl+" ›"}),notesCard(dt,r));m.append(dd);}else{m.append(el("div",{class:"sec",text:lbl}));m.append(notesCard(dt,r));}}}
   const uwr=uwFor(r);if(uwr)m.append(el("button",{class:"uwopen",type:"button",onclick:()=>window.__uw&&window.__uw.open(uwr.id)},el("span",{},el("b",{text:"Review underwriting"}),el("small",{},`Map · ${uwr.comps||""} comps · repair list`,uwr.status?el("span",{style:`color:${uwColor(uwr.status)};font-weight:600`,text:" · "+uwr.status}):null)),el("span",{class:"chev",text:"›"})));
   /* Irwin, Nov 18 2026: "If someone messages me or comments on FaceBook about the deal ... notify me in my inbox? And have it open on FaceBook to respond" – Facebook links get a big "Open in Facebook" button that leaves Telegram (openLink) so the phone hands it to the Facebook / Messenger app. */if(r.link){const fb=/(^|\.|\/)(facebook\.com|fb\.com|fb\.me|m\.me|messenger\.com)\b/i.test(r.link);m.append(el("a",{class:fb?"linkb fbb":"linkb",href:r.link,target:"_blank",rel:"noopener",text:fb?"Open in Facebook to reply ↗":"Open link ↗",onclick:e=>{try{if(TG&&TG.openLink){e.preventDefault();TG.openLink(r.link);}}catch(x){}}}));}
@@ -777,6 +792,7 @@ backOn:()=>{try{TG.BackButton.show();}catch(e){}},backOff:()=>syncBack()};
   {const u=document.createElement("script");u.src="uw.js?v="+(window.__appV||Date.now());document.body.appendChild(u);const r=document.createElement("script");r.src="rpt.js?v="+(window.__appV||Date.now());document.body.appendChild(r);const dl=document.createElement("script");dl.src="dl.js?v="+(window.__appV||Date.now());document.body.appendChild(dl);}
   S.ready=true;
   if(!INIT){$("sub").textContent="";$("list").replaceChildren(errorBox(new Error("NOT_TELEGRAM")));return;}
+  ttLoad();
   try{const c=JSON.parse(localStorage.getItem("hbp-cache")||"null");if(c&&c.values){S.me=c.me;S.isOwner=c.isOwner;S.rows=OV.rows(parse(c.values));S.uw=OV.uw(c.uw||[]);S.reports=OV.rp(c.reports||[]);if(c.watch)S.watch=c.watch;renderList();}}catch(e){}
   if(/^RPT-/.test(START)){S.mode="reports";const t=setInterval(()=>{if(window.__rp){clearInterval(t);window.__rp.open(START);}},100);}
   if(/^UW-/.test(START)){const t=setInterval(()=>{if(window.__uw){clearInterval(t);window.__uw.open(START);}},100);}
