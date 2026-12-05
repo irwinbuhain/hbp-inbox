@@ -26,6 +26,15 @@ const css=`
 .pill.new{background:#0a1f3d;color:#7fb2ff}.pill.done{background:#0f3d1e;color:#5be37f}.pill.need{background:#3d2a07;color:#ffbf47}.pill.dec{background:#2c1a17;color:#ff9f8a}
 .rdock{background:rgba(11,11,13,.96);border-top:1px solid #262629;padding:8px 16px calc(8px + max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px)));display:flex;gap:8px;align-items:flex-end}
 .rdock textarea{margin:0;flex:1}
+.ins{background:#1c1c1e;border-radius:14px;padding:4px 14px;font-size:15px;line-height:1.4;border-left:3px solid #30d158}.ins.i{border-left-color:#ff9f0a}
+.ins .ln{padding:8px 0}.ins .ln+.ln{border-top:1px solid #2c2c2e}
+.sclg{font-size:13px;color:#8e8e93;margin:4px 2px 0}.sclg b{font-weight:700}
+.sc{background:#1c1c1e;border-radius:14px;padding:4px 14px}
+.sc .r{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:9px 0}.sc .r+.r{border-top:1px solid #2c2c2e}
+.sc .r .lb{font-size:15px;min-width:0}.sc .r .lw{display:block;font-size:12px;color:#8e8e93;margin-top:1px}
+.sc .r .vl{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.sc .r.sub{padding:6px 0 6px 14px}.sc .r.sub .lb{font-size:13px;color:#a1a1a6}.sc .r.sub .vl{font-size:14px;font-weight:600;color:#c7c7cc}
+.bd{font-size:11px;font-weight:700;border-radius:999px;padding:3px 8px;white-space:nowrap;background:#2c2c2e;color:#c7c7cc}.bd.good{background:#0f3d1e;color:#5be37f}.bd.bad{background:#3d1512;color:#ff6b5e}.bd.new{background:transparent;color:transparent;padding:0}
 .rdock .snd{width:34px;height:34px;border-radius:50%;border:0;background:#0a84ff;color:#fff;font-size:18px;flex:none}.rdock .snd:disabled{background:#3a3a3c;color:#8e8e93}
 `;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
@@ -46,6 +55,18 @@ function render(){if(R&&R.id)cput(R);
   const body=E("div",{class:"rpb"});
   if((d.kpis||[]).length)body.append(E("div",{class:"kgrid"},...d.kpis.map(kpiTile)));
   if(d.summary)body.append(E("div",{class:"rsec",text:"Summary"}),E("div",{class:"rcard",text:d.summary}));
+  /* Irwin, Dec 4 2026 8:50 PM: weekly summary shows every KPI, where we fell short, did well or maintained, where to improve and what is working */
+  if((d.working||[]).length)body.append(E("div",{class:"rsec",text:"What's working"}),E("div",{class:"ins w"},...d.working.map(l=>E("div",{class:"ln",text:l}))));
+  if((d.improve||[]).length)body.append(E("div",{class:"rsec",text:"Where to improve"}),E("div",{class:"ins i"},...d.improve.map(l=>E("div",{class:"ln",text:l}))));
+  if((d.scorecard||[]).length){const BD={good:"▲ Did well",bad:"▼ Fell short",same:"● Maintained",new:""};
+    d.scorecard.forEach(s=>{const rows=(s.rows||[]).filter(r=>r.value!=null||r.last!=null);if(!rows.length)return;
+      const n=k=>rows.filter(r=>!r.sub&&r.status===k).length;
+      body.append(E("div",{class:"rsec",text:s.title}),
+        (n("good")+n("bad")+n("same"))?E("div",{class:"sclg"},E("b",{style:"color:#5be37f",text:n("good")+" did well"})," · ",E("b",{style:"color:#ff6b5e",text:n("bad")+" fell short"})," · ",E("b",{text:n("same")+" maintained"})):null,
+        E("div",{class:"sc",style:"margin-top:6px"},...rows.map(r=>E("div",{class:"r"+(r.sub?" sub":"")},
+          E("span",{class:"lb"},r.label,r.last!=null?E("span",{class:"lw",text:"last week "+fmtNum(r.last,r.unit==="min"?" min":r.unit)}):null),
+          E("span",{class:"vl",text:fmtNum(r.value,r.unit==="min"?" min":r.unit)}),
+          E("span",{class:"bd "+(r.status||"new"),text:BD[r.status]||""})))));});}
   (d.sections||[]).forEach(s=>{if(!(s.lines||[]).length)return;body.append(E("div",{class:"rsec",text:s.title}),E("div",{class:"rcard"},...s.lines.map(l=>E("div",{class:"ln",text:l}))));});
   /* Irwin, Nov 14 2026 9:04 PM: "can we remove suggestions in the reports. If I need to fix something I will message you directly" – suggestions are no longer shown */
   const sug=[];
@@ -56,7 +77,7 @@ function render(){if(R&&R.id)cput(R);
   ta.addEventListener("input",()=>{snd.disabled=!ta.value.trim();ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,120)+"px";});
   snd.addEventListener("click",()=>{const v=ta.value.trim();if(v)act("Instruction",v,"");});
   view.replaceChildren(
-    E("div",{class:"rh"},E("button",{class:"uwback",type:"button",onclick:close},"‹ Back"),E("div",{class:"t"},E("b",{text:`${R.bot} – ${R.title}`}),E("span",{text:R.date||R.created})),E("span")),
+    E("div",{class:"rh"},E("button",{class:"uwback",type:"button",onclick:close},"‹ Back"),E("div",{class:"t"},E("b",{text:R.bot==="Weekly"?R.title:`${R.bot} – ${R.title}`}),E("span",{text:R.date||R.created})),E("span")),
     body, api().isOwner()?E("div",{class:"rdock"},ta,snd):null);
   if(_keep){body.scrollTop=_keep;requestAnimationFrame(()=>{body.scrollTop=_keep;});}
 }
