@@ -166,13 +166,17 @@ let bBusy=false;async function bundle(uwIds,rpIds){if(bBusy)return;bBusy=true;
 function ttLoad(){try{const c=JSON.parse(localStorage.getItem("hbp-tt")||"{}");S.tt=S.tt||{};Object.keys(c).forEach(k=>{if(!S.tt[k])S.tt[k]={msgs:c[k].msgs||[],at:c[k].at||0};});}catch(e){}}
 function ttSave(){try{const o={};Object.keys(S.tt||{}).sort((a,b)=>(S.tt[b].at||0)-(S.tt[a].at||0)).slice(0,120).forEach(k=>o[k]={msgs:S.tt[k].msgs,at:S.tt[k].at});localStorage.setItem("hbp-tt",JSON.stringify(o));}catch(e){}}
 function ttPut(id,msgs){S.tt=S.tt||{};S.tt[id]={msgs:msgs,at:Date.now(),fresh:1};setTimeout(()=>{if(S.tt[id]&&Date.now()-S.tt[id].at>=110000)delete S.tt[id].fresh;},120000);ttSave();}
-let twBusy=false,twLast=0;async function textsWarm(){if(twBusy||!INIT||Date.now()-twLast<60000)return;twBusy=true;twLast=Date.now();
+let twBusy=false,twLast=0;async function textsWarm(){if(twBusy||!INIT||Date.now()-twLast<60000)return;twBusy=true;
   try{const tids=navQueue().filter(r=>r.status!=="Resolved"&&(r.phone||/conversations\/conversations\//.test(r.link||""))).slice(0,40).map(r=>r.id);
-    const dids=((S.watch||{}).deals||[]).slice(0,40).map(d=>d.id);if(!tids.length&&!dids.length)return;
+    const dids=((S.watch||{}).deals||[]).slice(0,40).map(d=>d.id);if(!tids.length&&!dids.length)return;twLast=Date.now();
     const b=await run("getTextsBatch",INIT,tids,dids);let redraw=false;
     Object.keys((b&&b.t)||{}).forEach(id=>{const before=JSON.stringify(((S.tt||{})[id]||{}).msgs||[]);ttPut(id,b.t[id]);if(S.view==="thread"&&S.cur===id&&JSON.stringify(b.t[id])!==before)redraw=true;});
     Object.keys((b&&b.w)||{}).forEach(id=>{try{window.__dl&&window.__dl.putMsgs&&window.__dl.putMsgs(id,b.w[id]);}catch(e){}});
-    if(redraw)renderThread();}catch(e){}finally{twBusy=false;}}
+    if(redraw)renderThread();
+    if(dids.length&&window.__dl&&window.__dl.putFull&&Date.now()-(S.wdLast||0)>240000){S.wdLast=Date.now();run("getWatchDealsBatch",INIT,dids).then(f=>{Object.keys(f||{}).forEach(id=>{try{window.__dl.putFull(id,f[id]);}catch(e){}});}).catch(()=>{});}
+  }catch(e){}finally{twBusy=false;}}
+/* keep texts warm while the inbox is open, and start right away from the phone's saved list (don't wait for the server list) */
+setInterval(()=>{if(!document.hidden)textsWarm();},60000);
 let pfT=0;function prefetchDetails(){clearTimeout(pfT);pfT=setTimeout(()=>{
   const uw=(S.uw||[]).slice().sort((a,b)=>(uwPost(a.status)-uwPost(b.status))||String(b.created||"").localeCompare(String(a.created||""))).map(u=>u.id);
   const rp=(S.reports||[]).map(r=>r.id);
@@ -792,7 +796,7 @@ backOn:()=>{try{TG.BackButton.show();}catch(e){}},backOff:()=>syncBack()};
   {const u=document.createElement("script");u.src="uw.js?v="+(window.__appV||Date.now());document.body.appendChild(u);const r=document.createElement("script");r.src="rpt.js?v="+(window.__appV||Date.now());document.body.appendChild(r);const dl=document.createElement("script");dl.src="dl.js?v="+(window.__appV||Date.now());document.body.appendChild(dl);}
   S.ready=true;
   if(!INIT){$("sub").textContent="";$("list").replaceChildren(errorBox(new Error("NOT_TELEGRAM")));return;}
-  ttLoad();
+  ttLoad();setTimeout(()=>{try{textsWarm();}catch(e){}},300);
   try{const c=JSON.parse(localStorage.getItem("hbp-cache")||"null");if(c&&c.values){S.me=c.me;S.isOwner=c.isOwner;S.rows=OV.rows(parse(c.values));S.uw=OV.uw(c.uw||[]);S.reports=OV.rp(c.reports||[]);if(c.watch)S.watch=c.watch;renderList();}}catch(e){}
   if(/^RPT-/.test(START)){S.mode="reports";const t=setInterval(()=>{if(window.__rp){clearInterval(t);window.__rp.open(START);}},100);}
   if(/^UW-/.test(START)){const t=setInterval(()=>{if(window.__uw){clearInterval(t);window.__uw.open(START);}},100);}

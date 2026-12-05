@@ -120,7 +120,7 @@ async function kill(mode){const A=api();armed=false;const id=D.id;render();
 
 async function open(x){openId=x.id;D=x;showAll=false;showTx=false;armed=false;full=cget(x.id);
   view.classList.add("on");const A=api();A.backOn&&A.backOn();render();
-  try{const f=await A.run("getWatchDeal",x.id);if(openId!==x.id)return;if(f){cput(x.id,f);if(f.deal)D=Object.assign({},x,f.deal);full=f;render();}
+  try{const f=await A.run("getWatchDeal",x.id);if(openId!==x.id)return;if(f){const same=full&&JSON.stringify(full)===JSON.stringify(f);cput(x.id,f);if(!same){if(f.deal)D=Object.assign({},x,f.deal);full=f;render();}}
     else if(!full){full={cards:[],notes:[],msgs:[],tasks:[],uw:[]};render();}}
   catch(e){if(openId===x.id&&!full){view.querySelector(".dlload")&&(view.querySelector(".dlload").textContent="Couldn't load the history – pull down on the list and try again");}}}
 function close(){openId=null;view.classList.remove("on");view.style.transform="";const A=api();A.backOff&&A.backOff();}
@@ -134,6 +134,7 @@ function close(){openId=null;view.classList.remove("on");view.style.transform=""
     const far=dx>view.clientWidth*0.22||(Date.now()-t0<300&&dx>50);if(far){api().haptic&&api().haptic();close();}else view.style.transform="";},{passive:true});
 })();
 /* Irwin, Dec 5 2026: the app warms every Watch deal's texts in the background so the deal page opens with the current texts (no old version first) */
+function putFull(id,f){if(!f)return;const old=cget(id);const same=old&&JSON.stringify(old)===JSON.stringify(f);cput(id,f);if(openId===id&&!same){if(f.deal)D=Object.assign({},D,f.deal);full=f;render();}}
 function putMsgs(id,msgs){if(!Array.isArray(msgs))return;const f=cget(id)||{cards:[],notes:[],msgs:[],tasks:[],uw:[]};if(JSON.stringify(f.msgs||[])===JSON.stringify(msgs))return;f.msgs=msgs;cput(id,f);if(openId===id){full=f;render();}}
-window.__dl={open,close,putMsgs,isOpen:()=>view.classList.contains("on")};
+window.__dl={open,close,putMsgs,putFull,isOpen:()=>view.classList.contains("on")};
 })();
