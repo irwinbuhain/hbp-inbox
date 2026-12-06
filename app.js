@@ -590,7 +590,9 @@ function renderThread(){
   const isMail=/^EM-/.test(r.id)||/^📧/.test(r.headline||"");
   /* Irwin, Dec 5 3:30 PM: a bot task's "message" can be a call quote, not a text – only build placeholder bubbles for real text alerts (IL-) */
   const realTxt=/^IL-/.test(r.id)&&/They said:|Replying to our text/.test(r.details||"");
-  const shown=isMail?[]:(tt&&tt.msgs&&tt.msgs.length)?tt.msgs:(realTxt?fb():[]);
+  /* Irwin, Dec 5 10:47 PM (James Phillips): the loaded texts must still show OUR text they replied to – if the server's list has no text from us, keep the "Replying to our text" bubble at the top */
+  let shown=isMail?[]:(tt&&tt.msgs&&tt.msgs.length)?tt.msgs:(realTxt?fb():[]);
+  if(realTxt&&tt&&tt.msgs&&tt.msgs.length&&!tt.msgs.some(x=>x.dir!=="inbound")){const o=fb().filter(x=>x.dir!=="inbound");if(o.length)shown=tt.msgs.concat(o);}
   if(shown.length){const all=shown.slice(0,S.ttMore===r.id?15:6).reverse();
     m.append(el("div",{class:"sec"},"Texts with ",leadNames(r.lead)||r.lead||"them"));
     m.append(el("div",{class:"ttx"},...all.map(x=>el("div",{class:"tb "+(x.dir==="inbound"?"in":"out")},x.call?"📞 "+x.body:x.body,el("small",{text:x.t?ttWhen(x.t):(x.when||"")})))));
