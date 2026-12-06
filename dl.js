@@ -90,7 +90,7 @@ function render(){if(!D)return;const x=D,f=full,A=api();const u=latestUw(f,x);
   /* actions */
   /* Irwin, Nov 23 3:15 PM: "Remove call and open in GHL. Just allow me to copy the name so I can open it in my app." */
   const owner=A&&A.isOwner&&A.isOwner();
-  const END={"Realtor":[["lost","Move to Lost"],["nurture","Move to Warm Partner Drip"]],"Listing":[["lost","Move to Lost"],["nurture","Move to 30 Day Cycle"]],"Deal Desk":[["lost","Move to Lost"],["nurture","Move to Send to Nurture"]],"Seller":[["lost","Move to Lost"],["nurture","Move to Nurture"]]}[x.pipe]||[["lost","Remove from Watch"]];
+  const END={"Realtor":[["lost","Move to Lost"],["nurture","Move to Warm Partner Drip"]],"Listing":[["lost","Move to Lost"],["nurture","Move to 30 Day Cycle"]],"Deal Desk":[["lost","Move to Lost"],["nurture","Move to Send to Nurture"]],"Seller":[["lost","Move to Lost"],["nurture","Move to Nurture"]]}[x.pipe]||[["lost","Remove from Hot"]];
   const acts=E("div",{class:"dlacts"},
     nm?E("button",{type:"button",class:"pri",onclick:()=>copyName(nm)},"📋 Copy name"):null,
     u?E("button",{type:"button",onclick:()=>{window.__uw&&window.__uw.open(u.id);}},"🧮 Underwriting"):null,
