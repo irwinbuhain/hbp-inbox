@@ -167,11 +167,11 @@ function ttWhen(t){const d=new Date(t),f=o=>d.toLocaleString("en-US",Object.assi
 function ttLoad(){try{const c=JSON.parse(localStorage.getItem("hbp-tt2")||"{}");S.tt=S.tt||{};Object.keys(c).forEach(k=>{if(!S.tt[k])S.tt[k]={msgs:c[k].msgs||[],at:c[k].at||0};});}catch(e){}}
 function ttSave(){try{const o={};Object.keys(S.tt||{}).sort((a,b)=>(S.tt[b].at||0)-(S.tt[a].at||0)).slice(0,120).forEach(k=>o[k]={msgs:S.tt[k].msgs,at:S.tt[k].at});localStorage.removeItem("hbp-tt");localStorage.setItem("hbp-tt2",JSON.stringify(o));}catch(e){}}
 function ttPut(id,msgs){S.tt=S.tt||{};S.tt[id]={msgs:msgs,at:Date.now(),fresh:1};setTimeout(()=>{if(S.tt[id]&&Date.now()-S.tt[id].at>=110000)delete S.tt[id].fresh;},120000);ttSave();}
-let twBusy=false,twLast=0;async function textsWarm(){if(twBusy||!INIT)return;{const gap=Date.now()-twLast;const miss=navQueue().some(r=>r.status!=="Resolved"&&!/^EM-/.test(r.id)&&r.phone&&!((S.tt||{})[r.id]||{}).msgs);if(gap<(miss?10000:60000))return;}twBusy=true;
-  try{const tids=navQueue().filter(r=>r.status!=="Resolved"&&!/^EM-/.test(r.id)&&(r.phone||/conversations\/conversations\//.test(r.link||""))).slice(0,40).map(r=>r.id);
+let twBusy=false,twLast=0;async function textsWarm(){if(twBusy||!INIT)return;{const gap=Date.now()-twLast;const miss=navQueue().some(r=>r.status!=="Resolved"&&!/^(EM|RAQ)-/.test(r.id)&&r.phone&&!((S.tt||{})[r.id]||{}).msgs);if(gap<(miss?10000:60000))return;}twBusy=true;
+  try{const tids=navQueue().filter(r=>r.status!=="Resolved"&&!/^(EM|RAQ)-/.test(r.id)&&(r.phone||/conversations\/conversations\//.test(r.link||""))).slice(0,40).map(r=>r.id);
     const dids=((S.watch||{}).deals||[]).slice(0,40).map(d=>d.id);if(!tids.length&&!dids.length)return;twLast=Date.now();
     const b=await run("getTextsBatch",INIT,tids,dids);let redraw=false;
-    Object.keys((b&&b.t)||{}).forEach(id=>{const before=JSON.stringify(((S.tt||{})[id]||{}).msgs||[]);ttPut(id,b.t[id]);if(S.view==="thread"&&S.cur===id&&JSON.stringify(b.t[id])!==before)redraw=true;});
+    Object.keys((b&&b.t)||{}).forEach(id=>{const before=JSON.stringify(((S.tt||{})[id]||{}).msgs||[]);ttPut(id,b.t[id]);if(S.view==="thread"&&S.cur===id&&(JSON.stringify(b.t[id])!==before||!(b.t[id]||[]).length))redraw=true;});
     Object.keys((b&&b.w)||{}).forEach(id=>{try{window.__dl&&window.__dl.putMsgs&&window.__dl.putMsgs(id,b.w[id]);}catch(e){}});
     if(redraw)renderThread();
     if(dids.length&&window.__dl&&window.__dl.putFull&&Date.now()-(S.wdLast||0)>240000){S.wdLast=Date.now();run("getWatchDealsBatch",INIT,dids).then(f=>{Object.keys(f||{}).forEach(id=>{try{window.__dl.putFull(id,f[id]);}catch(e){}});}).catch(()=>{});}
@@ -659,7 +659,7 @@ function renderThread(){
   const q=navQueue();const i=q.findIndex(x=>x.id===r.id);
   $("backLbl").textContent=openQueue().length?String(openQueue().length):"Inbox";
   $("pos").textContent=i>=0?`${i+1} of ${q.length}`:"";
-  $("who").replaceChildren(el("span",{class:avClass(r),text:initials(r)}),(leadNames(r.lead)?el("span",{class:"n"},leadNames(r.lead),"\u00a0›"):el("span",{class:"n",text:`${title(r)} ›`})),dealOf(r)?el("span",{class:"d",text:dealOf(r)}):null);
+  $("who").replaceChildren(el("span",{class:avClass(r),text:initials(r)}),(leadNames(r.lead)?el("span",{class:"n"},leadNames(r.lead),"\u00a0›"):el("span",{class:"n",text:`${title(r)} ›`})),...(dealOf(r)?[el("span",{class:"d",text:dealOf(r)})]:[]));
   const m=$("msgs");m.replaceChildren();
   m.append(el("div",{class:"stamp"},el("b",{text:r.bot||"Bot"}),` · ${r.id} · ${longTime(r.created)}`));
   if(r.property||r.phone)m.append(el("div",{class:"sys",text:[r.property,r.phone].filter(Boolean).join(" · ")}));
@@ -673,7 +673,7 @@ function renderThread(){
   const fb=()=>{const out=[];const msg=String(r.message||"").replace(/^"|"$/g,"");const ct=Date.parse(String(r.created||"").replace(" ","T"));if(msg)out.push({t:isNaN(ct)?0:ct,dir:"inbound",body:msg});
     const mm=String(r.details||"").match(/Replying to our text \(([^)]*)\): "([^"]+)"/);if(mm)out.push({t:0,dir:"outbound",body:mm[2],when:mm[1]});return out;};
   /* Irwin, Dec 5 1:50 PM: email tasks (EM-) are not text threads – no "Texts with" section for them, so nothing appears and then changes */
-  const isMail=/^EM-/.test(r.id)||/^📧/.test(r.headline||"");
+  const isMail=/^(EM|RAQ)-/.test(r.id)||/^📧/.test(r.headline||""); /* Dec 7 2026: raq@ email tasks (RAQ-) are emails too */
   /* Irwin, Dec 5 3:30 PM: a bot task's "message" can be a call quote, not a text – only build placeholder bubbles for real text alerts (IL-) */
   const realTxt=/^IL-/.test(r.id)&&/They said:|Replying to our text/.test(r.details||"");
   /* Irwin, Dec 5 10:47 PM (James Phillips): the loaded texts must still show OUR text they replied to – if the server's list has no text from us, keep the "Replying to our text" bubble at the top */
@@ -683,9 +683,9 @@ function renderThread(){
     m.append(el("div",{class:"sec"},"Texts with ",leadNames(r.lead)||r.lead||"them"));
     m.append(el("div",{class:"ttx"},...all.map(x=>el("div",{class:"tb "+(x.dir==="inbound"?"in":"out")},x.call?"📞 "+x.body:x.body,el("small",{text:x.t?ttWhen(x.t):(x.when||"")})))));
     if(S.ttMore!==r.id&&shown.length>6)m.append(el("button",{class:"ttmore",type:"button",onclick:()=>{S.ttMore=r.id;renderThread();}},"Show more texts"));}
-  if(!shown.length&&!isMail&&(r.phone||/conversations\/conversations\//.test(r.link||""))){m.append(el("div",{class:"sec"},"Texts with ",leadNames(r.lead)||r.lead||"them"));m.append(el("div",{class:"ttx"},el("div",{class:"tb in",style:"opacity:.45"},"Loading texts…")));}
+  if(!shown.length&&!isMail&&(r.phone||/conversations\/conversations\//.test(r.link||""))){m.append(el("div",{class:"sec"},"Texts with ",leadNames(r.lead)||r.lead||"them"));m.append(el("div",{class:"ttx"},el("div",{class:"tb in",style:"opacity:.45"},(tt&&tt.fresh)?"No texts with them yet":"Loading texts…")));} /* Irwin, Dec 7 2026 9:11 PM: "Thread won't load" – an empty answer said Loading forever */
   if(!isMail&&!(tt&&tt.fresh)&&(r.phone||/conversations\/conversations\//.test(r.link||""))&&INIT&&!(tt&&tt.loading)){S.tt[r.id]=Object.assign({},tt||{msgs:[]},{loading:1});
-    run("getTaskTexts",INIT,r.id).then(x=>{const before=JSON.stringify((S.tt[r.id]||{}).msgs||[]);ttPut(r.id,(x&&x.msgs)||[]);if(S.cur===r.id&&JSON.stringify(S.tt[r.id].msgs)!==before)renderThread();}).catch(()=>{if(S.tt[r.id])delete S.tt[r.id].loading;});}
+    run("getTaskTexts",INIT,r.id).then(x=>{const before=JSON.stringify((S.tt[r.id]||{}).msgs||[]);ttPut(r.id,(x&&x.msgs)||[]);if(S.cur===r.id&&(JSON.stringify(S.tt[r.id].msgs)!==before||!S.tt[r.id].msgs.length))renderThread();}).catch(()=>{if(S.tt[r.id])delete S.tt[r.id].loading;});}
   if(isMail)m.append(mailBox(r));
   if(r.details){const dt=String(r.details).replace(/^(TIMES|CARD):.*$/gm,"").split(/\n/).filter(x=>!/^\s*[•▪◦]\s+/.test(x)&&!/^\s*KEY(?: POINTS)?:/i.test(x)).join("\n").trim();if(dt){const lbl=isOffer(r)?"Underwriting & history":"All notes";if(kp.pts.length){const dd=el("details",{class:"alln"},el("summary",{text:lbl+" ›"}),notesCard(dt,r));m.append(dd);}else{m.append(el("div",{class:"sec",text:lbl}));m.append(notesCard(dt,r));}}}
   const uwr=uwFor(r);if(uwr)m.append(el("button",{class:"uwopen",type:"button",onclick:()=>window.__uw&&window.__uw.open(uwr.id)},el("span",{},el("b",{text:"Review underwriting"}),el("small",{},`Map · ${uwr.comps||""} comps · repair list`,uwr.status?el("span",{style:`color:${uwColor(uwr.status)};font-weight:600`,text:" · "+uwr.status}):null)),el("span",{class:"chev",text:"›"})));
