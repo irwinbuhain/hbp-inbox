@@ -345,10 +345,10 @@ function renderDeals(){
 function renderLp(list){
   const L=S.launcher,building=!!(L&&L.status==="Decided");
   const P=(S.lp||[]).slice().sort((a,b)=>String(b.created).localeCompare(String(a.created)));
-  if(isDispo())list.append(el("button",{class:"dbtn gold dbuild",type:"button",disabled:building?"":null,onclick:()=>openLaunch()},building?"Building landing pages…":"Build landing page"));
+  /* Irwin, Dec 12 2026 3:45 PM: "Remove the button in the inbox" – landing pages now build on their own when a deal moves to Ready To Market (server rtmAutoLaunch_). */
   list.append(el("div",{class:"dhdr"},el("span",{text:"Landing pages to approve"}),P.length?el("small",{text:String(P.length)}):null));
   if(building)list.append(el("div",{class:"dnone dpad",text:"Building landing pages for the deals in Ready To Market. They'll show up here to review in about 30 minutes."}));
-  if(!P.length&&!building){list.append(el("div",{class:"dnone dpad",text:"Nothing waiting. Move a deal to Ready To Market in GHL, then tap Build landing page."}));return;}
+  if(!P.length&&!building){list.append(el("div",{class:"dnone dpad",text:"Nothing waiting. Move a deal to Ready To Market in GHL and its landing page builds on its own."}));return;}
   P.forEach(r=>{
     const addr=String(r.property||r.headline||"").replace(/^review landing page – /i,"")||"Landing page";
     const lines=String(r.details||"").split(/\n+/).map(x=>x.replace(/^[•\-\s]+/,"").trim()).filter(Boolean);
