@@ -58,13 +58,13 @@ function render(){if(R&&R.id)cput(R);
   /* Irwin, Dec 4 2026 8:50 PM: weekly summary shows every KPI, where we fell short, did well or maintained, where to improve and what is working */
   if((d.working||[]).length)body.append(E("div",{class:"rsec",text:"What's working"}),E("div",{class:"ins w"},...d.working.map(l=>E("div",{class:"ln",text:l}))));
   if((d.improve||[]).length)body.append(E("div",{class:"rsec",text:"Where to improve"}),E("div",{class:"ins i"},...d.improve.map(l=>E("div",{class:"ln",text:l}))));
-  if((d.scorecard||[]).length){const BD={good:"▲ Did well",bad:"▼ Fell short",same:"● Maintained",new:""};
+  if((d.scorecard||[]).length){const TG=d.cmpWord==="target",BD=TG?{good:"▲ Hit target",bad:"▼ Below target",same:"● Close",new:""}:{good:"▲ Did well",bad:"▼ Fell short",same:"● Maintained",new:""};
     d.scorecard.forEach(s=>{const rows=(s.rows||[]).filter(r=>r.value!=null||r.last!=null);if(!rows.length)return;
       const n=k=>rows.filter(r=>!r.sub&&r.status===k).length;
       body.append(E("div",{class:"rsec",text:s.title}),
-        (n("good")+n("bad")+n("same"))?E("div",{class:"sclg"},E("b",{style:"color:#5be37f",text:n("good")+" did well"})," · ",E("b",{style:"color:#ff6b5e",text:n("bad")+" fell short"})," · ",E("b",{text:n("same")+" maintained"})):null,
+        (n("good")+n("bad")+n("same"))?E("div",{class:"sclg"},E("b",{style:"color:#5be37f",text:n("good")+(TG?" hit target":" did well")})," · ",E("b",{style:"color:#ff6b5e",text:n("bad")+(TG?" below target":" fell short")})," · ",E("b",{text:n("same")+(TG?" close":" maintained")})):null,
         E("div",{class:"sc",style:"margin-top:6px"},...rows.map(r=>E("div",{class:"r"+(r.sub?" sub":"")},
-          E("span",{class:"lb"},r.label,r.last!=null?E("span",{class:"lw",text:"last week "+fmtNum(r.last,r.unit==="min"?" min":r.unit)}):null),
+          E("span",{class:"lb"},r.label,r.last!=null?E("span",{class:"lw",text:(TG?"target ":"last week ")+fmtNum(r.last,r.unit==="min"?" min":r.unit)}):null),
           E("span",{class:"vl",text:fmtNum(r.value,r.unit==="min"?" min":r.unit)}),
           E("span",{class:"bd "+(r.status||"new"),text:BD[r.status]||""})))));});}
   (d.sections||[]).forEach(s=>{if(!(s.lines||[]).length)return;body.append(E("div",{class:"rsec",text:s.title}),E("div",{class:"rcard"},...s.lines.map(l=>E("div",{class:"ln",text:l}))));});
