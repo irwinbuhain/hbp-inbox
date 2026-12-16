@@ -885,6 +885,9 @@ async function flushDQ(){if(dqBusy||!INIT)return;const m=DQ.get(),ids=Object.key
     INIT=TG.initData||"";START=(TG.initDataUnsafe&&TG.initDataUnsafe.start_param)||"";
   }
   if(!START){try{START=new URLSearchParams(location.search).get("task")||"";}catch(e){}}
+  /* Irwin, Dec 16 2026 12:14 PM: the same inbox inside GHL (Custom Menu Link) – no Telegram sign-in there, so a private key (?k=) signs in instead.
+     The key is kept in this browser's storage and taken out of the address bar. */
+  if(!INIT){try{const q=new URLSearchParams(location.search);let k=q.get("k")||"";if(k){try{localStorage.setItem("hbp-gk",k);}catch(e){}q.delete("k");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+location.hash);}else{try{k=localStorage.getItem("hbp-gk")||"";}catch(e){}}if(k){INIT="ghlk:"+k;document.documentElement.classList.add("ghl");}}catch(e){}}
   window.__uwApi={run:(fn,...x)=>run(fn,INIT,...x),isOwner:()=>S.isOwner,me:()=>S.me,toast,haptic,person:(id,data)=>uwPerson((S.uw||[]).find(x=>x.id===id)||{bot:(data||{}).bot,inboxIds:(data||{}).inboxIds},data),copy:t=>copyName(t),
     /* instant list updates after acting in the underwriting / report screens */
     patch:(kind,id,fields)=>{S.lastAct=Date.now();const L=kind==="uw"?S.uw:S.reports;const it=(L||[]).find(x=>x.id===id||(x.inboxIds||[]).indexOf(id)>=0);
