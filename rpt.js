@@ -77,7 +77,7 @@ function render(){if(R&&R.id)cput(R);
   ta.addEventListener("input",()=>{snd.disabled=!ta.value.trim();ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight,120)+"px";});
   snd.addEventListener("click",()=>{const v=ta.value.trim();if(v)act("Instruction",v,"");});
   view.replaceChildren(
-    E("div",{class:"rh"},E("button",{class:"uwback",type:"button",onclick:close},"‹ Back"),E("div",{class:"t"},E("b",{text:R.bot==="Weekly"?R.title:`${R.bot} – ${R.title}`}),E("span",{text:R.date||R.created})),E("span")),
+    E("div",{class:"rh"},E("button",{class:"uwback",type:"button",onclick:close},"‹ Back"),E("div",{class:"t"},E("b",{text:/^(Weekly|Monthly|Yearly)$/.test(R.bot)?R.title:`${R.bot} – ${R.title}`}),E("span",{text:R.date||R.created})),E("span")),
     body, api().isOwner()?E("div",{class:"rdock"},ta,snd):null);
   if(_keep){body.scrollTop=_keep;requestAnimationFrame(()=>{body.scrollTop=_keep;});}
 }
