@@ -5,7 +5,7 @@ document.body.innerHTML="\n\n\n<div class=\"app\">\n  <section class=\"view\" id
 })();
 
 let INIT="",START="";
-const API="https://script.google.com/macros/s/AKfycbykCG7yoEWTX2L2HSR_S_Nzr31srzqjXCbwl-ZU-GVrqpFqDD-9HTeE6e_N7VQdH2wT/exec";
+const API="https://bots-34-69-206-231.sslip.io/exec"; /* Dec 30 2026: bots moved off Apps Script to the Google Cloud server (old: AKfycbykCG7yoEWTX2L2HSR_S_Nzr31srzqjXCbwl-ZU-GVrqpFqDD-9HTeE6e_N7VQdH2wT) */
 const TG=window.Telegram&&window.Telegram.WebApp;
 async function run(fn,...a){const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:a})});const j=await r.json();if(j.error)throw new Error(j.error);return j.result;}
 function haptic(k){try{if(k==="ok")TG.HapticFeedback.notificationOccurred("success");else if(k==="err")TG.HapticFeedback.notificationOccurred("error");else TG.HapticFeedback.impactOccurred("light");}catch(e){}}
